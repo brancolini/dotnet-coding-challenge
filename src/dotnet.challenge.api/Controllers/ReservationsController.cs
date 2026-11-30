@@ -17,10 +17,11 @@ public class ReservationsController : ControllerBase
     }
 
     [HttpPost]
-    public async Task<IActionResult> CreateReservation([FromBody] CreateReservationRequest request)
+    public async Task<IActionResult> CreateReservation(
+        [FromBody] CreateReservationRequest request, CancellationToken cancellationToken = default)
     {
         var (result, reservation) = await _inventory.TryReserveAsync(
-            request.ProductId, request.Quantity, request.TtlSeconds);
+            request.ProductId, request.Quantity, request.TtlSeconds, cancellationToken);
 
         switch (result)
         {
@@ -31,7 +32,10 @@ public class ReservationsController : ControllerBase
                 return NotFound(new { error = "Product not found." });
 
             case ReserveResult.InsufficientStock:
-                return Ok(new { error = "Insufficient stock." });
+                return Conflict(new { error = "Insufficient stock." });
+
+            case ReserveResult.InvalidRequest:
+                return BadRequest(new { error = "Invalid reservation request." });
 
             default:
                 return StatusCode(StatusCodes.Status500InternalServerError);
@@ -39,9 +43,9 @@ public class ReservationsController : ControllerBase
     }
 
     [HttpGet("{id:guid}")]
-    public async Task<IActionResult> GetReservation(Guid id)
+    public async Task<IActionResult> GetReservation(Guid id, CancellationToken cancellationToken = default)
     {
-        var reservation = await _inventory.GetReservationAsync(id);
+        var reservation = await _inventory.GetReservationAsync(id, cancellationToken);
         if (reservation is null)
         {
             return NotFound();
@@ -50,9 +54,9 @@ public class ReservationsController : ControllerBase
     }
 
     [HttpPost("{id:guid}/confirm")]
-    public async Task<IActionResult> Confirm(Guid id)
+    public async Task<IActionResult> Confirm(Guid id, CancellationToken cancellationToken = default)
     {
-        var result = await _inventory.ConfirmAsync(id);
+        var result = await _inventory.ConfirmAsync(id, cancellationToken);
         return result switch
         {
             ConfirmResult.Success => Ok(),
@@ -64,14 +68,15 @@ public class ReservationsController : ControllerBase
     }
 
     [HttpDelete("{id:guid}")]
-    public async Task<IActionResult> Release(Guid id)
+    public async Task<IActionResult> Release(Guid id, CancellationToken cancellationToken = default)
     {
-        var result = await _inventory.ReleaseAsync(id);
+        var result = await _inventory.ReleaseAsync(id, cancellationToken);
         return result switch
         {
             ReleaseResult.Success => NoContent(),
             ReleaseResult.AlreadyReleased => NoContent(),
             ReleaseResult.NotFound => NotFound(),
+            ReleaseResult.IllegalState => Conflict(new { error = "Reservation cannot be released." }),
             _ => StatusCode(StatusCodes.Status500InternalServerError)
         };
     }

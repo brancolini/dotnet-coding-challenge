@@ -6,7 +6,8 @@ public enum ReserveResult
 {
     Success,
     ProductNotFound,
-    InsufficientStock
+    InsufficientStock,
+    InvalidRequest
 }
 
 public enum ConfirmResult
@@ -21,22 +22,24 @@ public enum ReleaseResult
 {
     Success,
     NotFound,
-    AlreadyReleased
+    AlreadyReleased,
+    IllegalState
 }
 
 public interface IInventoryService
 {
-    Task<Product> CreateProductAsync(string name, int stock);
+    Task<Product> CreateProductAsync(string name, int stock, CancellationToken cancellationToken = default);
 
-    Task<Product?> GetProductAsync(Guid id);
+    Task<Product?> GetProductAsync(Guid id, CancellationToken cancellationToken = default);
 
-    Task<(ReserveResult Result, Reservation? Reservation)> TryReserveAsync(Guid productId, int quantity, int ttlSeconds);
+    Task<(ReserveResult Result, Reservation? Reservation)> TryReserveAsync(
+        Guid productId, int quantity, int ttlSeconds, CancellationToken cancellationToken = default);
 
-    Task<Reservation?> GetReservationAsync(Guid id);
+    Task<Reservation?> GetReservationAsync(Guid id, CancellationToken cancellationToken = default);
 
-    Task<ConfirmResult> ConfirmAsync(Guid reservationId);
+    Task<ConfirmResult> ConfirmAsync(Guid reservationId, CancellationToken cancellationToken = default);
 
-    Task<ReleaseResult> ReleaseAsync(Guid reservationId);
+    Task<ReleaseResult> ReleaseAsync(Guid reservationId, CancellationToken cancellationToken = default);
 
-    Task SweepExpiredAsync();
+    Task SweepExpiredAsync(CancellationToken cancellationToken = default);
 }

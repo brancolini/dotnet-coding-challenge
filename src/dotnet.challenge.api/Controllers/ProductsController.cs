@@ -17,16 +17,17 @@ public class ProductsController : ControllerBase
     }
 
     [HttpPost]
-    public async Task<IActionResult> CreateProduct([FromBody] CreateProductRequest request)
+    public async Task<IActionResult> CreateProduct(
+        [FromBody] CreateProductRequest request, CancellationToken cancellationToken = default)
     {
-        var product = await _inventory.CreateProductAsync(request.Name, request.Stock);
+        var product = await _inventory.CreateProductAsync(request.Name, request.Stock, cancellationToken);
         return CreatedAtAction(nameof(GetProduct), new { id = product.Id }, product);
     }
 
     [HttpGet("{id:guid}")]
-    public async Task<IActionResult> GetProduct(Guid id)
+    public async Task<IActionResult> GetProduct(Guid id, CancellationToken cancellationToken = default)
     {
-        var product = await _inventory.GetProductAsync(id);
+        var product = await _inventory.GetProductAsync(id, cancellationToken);
         if (product is null)
         {
             return NotFound();

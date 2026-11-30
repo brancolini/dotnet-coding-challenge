@@ -6,36 +6,30 @@ namespace dotnet.challenge.api.Background;
 /// Periodically sweeps Active reservations whose ExpiresAt has passed and returns
 /// their quantity to the owning product's Stock.
 /// </summary>
-public class ReservationExpirySweeper : IHostedService
+public sealed class ReservationExpirySweeper : BackgroundService
 {
-    private readonly IServiceProvider _services;
+    private readonly IInventoryService _inventory;
     private readonly ILogger<ReservationExpirySweeper> _logger;
 
-    public ReservationExpirySweeper(IServiceProvider services, ILogger<ReservationExpirySweeper> logger)
+    public ReservationExpirySweeper(
+        IInventoryService inventory, ILogger<ReservationExpirySweeper> logger)
     {
-        _services = services;
+        _inventory = inventory;
         _logger = logger;
     }
 
-    public Task StartAsync(CancellationToken cancellationToken)
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        _ = Task.Run(() => Loop(cancellationToken));
-        return Task.CompletedTask;
-    }
-
-    public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
-
-    private void Loop(CancellationToken ct)
-    {
-        while (true)
+        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(1));
+        while (await timer.WaitForNextTickAsync(stoppingToken))
         {
-            Thread.Sleep(TimeSpan.FromSeconds(1));
-
             try
             {
-                using var scope = _services.CreateScope();
-                var inventory = scope.ServiceProvider.GetRequiredService<IInventoryService>();
-                inventory.SweepExpiredAsync().GetAwaiter().GetResult();
+                await _inventory.SweepExpiredAsync(stoppingToken);
+            }
+            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+            {
+                break;
             }
             catch (Exception ex)
             {
